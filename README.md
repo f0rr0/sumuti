@@ -2,7 +2,9 @@
 
 Sumuti shows how a kitchen can keep allergen and halal information current during service. The demo follows a shift at Riverside Kitchen, a fictional restaurant in Digbeth, Birmingham.
 
-[Open the live demo](https://sumuti.netlify.app)
+[Open the live demo](https://sumuti.netlify.app) · [Watch the 59-second walkthrough](https://sumuti.netlify.app/sumuti-demo.mp4)
+
+The walkthrough includes English captions and narration by [ElevenLabs](https://elevenlabs.io).
 
 ## Try a shift
 
@@ -37,4 +39,4 @@ bun run test
 
 ## Deploy
 
-GitHub Actions runs the checks and browser tests against a fresh Postgres database. A passing push to `main` deploys to Netlify when `NETLIFY_SITE_ID` and the `NETLIFY_AUTH_TOKEN` secret are configured. Set `DATABASE_URL` on Netlify for the build and functions.
+GitHub Actions runs the checks and browser tests against a fresh Postgres database. A passing push to `main` deploys to Netlify when `NETLIFY_SITE_ID` and the `NETLIFY_AUTH_TOKEN` secret are configured. Set `DATABASE_URL` on Netlify for functions.

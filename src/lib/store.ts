@@ -5,7 +5,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
-import { env } from "@/env";
+import { getEnv } from "@/env";
 import { suggestAllergens, halalFlags } from "@/lib/evidence";
 import { batches, demoSetup, publicMenu, ukDate } from "@/lib/menu";
 import type { AuditEvent, StaffWorkspace } from "@/lib/menu";
@@ -22,7 +22,7 @@ const connections = globalThis as typeof globalThis & { sumutiDb?: Database };
 
 function makeDatabase() {
   return drizzle(
-    postgres(env.DATABASE_URL, {
+    postgres(getEnv().DATABASE_URL, {
       max: 4,
       prepare: false,
       connect_timeout: 8,

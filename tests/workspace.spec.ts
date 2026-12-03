@@ -4,6 +4,42 @@ import { expect, test } from "@playwright/test";
 
 import type { StaffWorkspace } from "../src/lib/menu";
 
+test("share crawlers get the page title and image in the document head", async ({
+  request,
+}) => {
+  const workspace = await request.get("/api/workspace");
+  const { guestToken } = (await workspace.json()) as StaffWorkspace;
+  const [home, guest, image] = await Promise.all([
+    request.get("/", {
+      headers: { "User-Agent": "Slackbot-LinkExpanding 1.0" },
+    }),
+    request.get(`/guest/${guestToken}`, {
+      headers: { "User-Agent": "WhatsApp/2.24.7" },
+    }),
+    request.get("/sumuti-share.png"),
+  ]);
+  const homeHead = /<head>[\s\S]*?<\/head>/u.exec(await home.text())?.[0];
+  const guestHead = /<head>[\s\S]*?<\/head>/u.exec(await guest.text())?.[0];
+  expect(homeHead).toContain(
+    'property="og:title" content="Sumuti | Live allergen and halal information"'
+  );
+  expect(guestHead).toContain(
+    'property="og:title" content="Allergens and halal | Riverside Kitchen"'
+  );
+  expect(guestHead).toContain(
+    `property="og:url" content="https://sumuti.netlify.app/guest/${guestToken}"`
+  );
+  for (const head of [homeHead, guestHead]) {
+    expect(head).toContain(
+      'property="og:image" content="https://sumuti.netlify.app/sumuti-share.png"'
+    );
+    expect(head).toContain('name="twitter:card" content="summary_large_image"');
+  }
+  expect(image.ok()).toBe(true);
+  const bytes = await image.body();
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1200, 630]);
+});
+
 test("refreshes an open guest menu and clears stale content when disconnected", async ({
   page,
   browser,

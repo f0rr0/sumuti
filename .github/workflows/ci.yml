@@ -68,8 +68,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
       - name: Publish the tested commit to Netlify
         env:
           NETLIFY_SITE_ID: ${{ vars.NETLIFY_SITE_ID }}
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-        run: bunx netlify-cli@27.23.0 deploy --remote --prod --context production --message "$GITHUB_SHA"
+        run: bunx netlify-cli@27.23.0 deploy --prod --context production --message "$GITHUB_SHA"

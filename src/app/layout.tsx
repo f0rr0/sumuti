@@ -19,7 +19,12 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-GB">
+    <html
+      lang="en-GB"
+      data-hosted-demo={
+        process.env.NEXT_PUBLIC_HOSTED_DEMO === "1" || undefined
+      }
+    >
       <body>{children}</body>
     </html>
   );
