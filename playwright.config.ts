@@ -4,7 +4,10 @@ const externalUrl = process.env.SUMUTI_TEST_URL;
 
 export default defineConfig({
   testDir: "./tests",
-  use: { baseURL: externalUrl ?? "http://localhost:3100" },
+  use: {
+    baseURL: externalUrl ?? "http://localhost:3100",
+    channel: process.env.PLAYWRIGHT_CHANNEL,
+  },
   timeout: 75_000,
   expect: { timeout: 12_000 },
   webServer: externalUrl

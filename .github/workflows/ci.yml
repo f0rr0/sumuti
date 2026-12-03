@@ -20,6 +20,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
       NEXT_PUBLIC_HOSTED_DEMO: "1"
+      PLAYWRIGHT_CHANNEL: chrome
     services:
       postgres:
         image: postgres:16
@@ -45,7 +46,7 @@ jobs:
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
           done
       - run: bun run build
-      - run: bunx playwright install --with-deps --only-shell chromium
+      - run: google-chrome --version
       - name: Test the production build
         run: |
           bun run start &

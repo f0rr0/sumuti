@@ -2,18 +2,22 @@ import type { Metadata } from "next";
 
 import GuestMenu from "@/components/sumuti/guest-menu";
 import { venue } from "@/lib/menu";
+import { shareMetadata } from "@/lib/share";
 
-export const metadata: Metadata = {
-  title: `Allergens and halal | ${venue}`,
-  description: "Live dietary information for the Sumuti demo kitchen.",
-  robots: { index: false, follow: false },
-};
+type GuestPageProps = { params: Promise<{ token: string }> };
 
-export default async function GuestPage({
+export async function generateMetadata({
   params,
-}: {
-  params: Promise<{ token: string }>;
-}) {
+}: GuestPageProps): Promise<Metadata> {
+  const { token } = await params;
+  return shareMetadata(
+    `Allergens and halal | ${venue}`,
+    "View the demo menu, allergen declarations and kitchen updates for Table 4.",
+    `/guest/${encodeURIComponent(token)}`
+  );
+}
+
+export default async function GuestPage({ params }: GuestPageProps) {
   const { token } = await params;
   return <GuestMenu token={token} />;
 }
