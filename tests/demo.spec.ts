@@ -217,7 +217,16 @@ test("staff changes reach a separate guest phone and remain in the audit", async
     });
     await supplierEvidence.click();
     await expect(supplierEvidence).toHaveAttribute("aria-expanded", "true");
-    await expect(chicken.getByText("HFA · Current")).toBeVisible();
+    const ukToday = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Europe/London",
+    }).format(new Date());
+    let expectedCertificate = ukToday > "2027-10-31" ? "Expired" : "Current";
+    if (ukToday < "2026-11-01") {
+      expectedCertificate = "Not yet valid";
+    }
+    await expect(
+      chicken.getByText(`HFA · ${expectedCertificate}`)
+    ).toBeVisible();
     await expect(chicken.getByText("HFA · DEMO-HFA-482")).toBeVisible();
 
     await page.getByRole("link", { name: "Audit trail", exact: true }).click();

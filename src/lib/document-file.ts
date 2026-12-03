@@ -1,4 +1,6 @@
-const hosted = Boolean(process.env.NEXT_PUBLIC_VERCEL_ENV);
+const hosted =
+  process.env.NEXT_PUBLIC_HOSTED_DEMO === "1" ||
+  Boolean(process.env.NEXT_PUBLIC_VERCEL_ENV);
 export const maxPdfMb = hosted ? 4 : 24;
 export const maxPhotoMb = hosted ? 4 : 12;
 export const maxPdfBytes = maxPdfMb * 1024 * 1024;

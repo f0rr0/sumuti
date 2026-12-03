@@ -1,0 +1,8 @@
+[build]
+command = "bun run build"
+publish = ".next"
+
+[build.environment]
+NODE_VERSION = "22"
+BUN_VERSION = "1.4.4"
+NEXT_PUBLIC_HOSTED_DEMO = "1"
