@@ -1,0 +1,25 @@
+:root {
+  color-scheme: light;
+  --app-font: -apple-system, BlinkMacSystemFont, "Manrope Variable", sans-serif;
+  --background: oklch(0.963 0.008 158);
+  --rail: oklch(0.985 0.004 158);
+  --card: oklch(0.999 0.001 158);
+  --foreground: oklch(0.23 0.02 158);
+  --muted: oklch(0.952 0.009 158);
+  --muted-foreground: oklch(0.446 0.025 158);
+  --primary: oklch(0.385 0.097 158);
+  --primary-foreground: oklch(0.99 0.006 158);
+  --secondary: oklch(0.934 0.035 157);
+  --secondary-foreground: oklch(0.331 0.073 158);
+  --border: oklch(0.899 0.012 159);
+  --field-border: oklch(0.65 0.027 157);
+  --ring: oklch(0.478 0.126 160);
+  --danger: oklch(0.448 0.154 26);
+  --warning: oklch(0.432 0.105 63);
+  --warning-surface: oklch(0.954 0.057 89);
+  --panel-shadow: 0 1px 2px oklch(0.24 0.04 150 / 0.035);
+  --radius: 0.7rem;
+  --radius-panel: 1.125rem;
+  --shell-width: 67.5rem;
+  --inset: clamp(1rem, 4vw, 2.25rem);
+}

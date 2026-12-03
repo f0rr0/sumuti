@@ -1,0 +1,6 @@
+.env*
+.hallmark/
+public/ocr/
+public/kitchen-pass.webp
+test-results/
+playwright-report/
