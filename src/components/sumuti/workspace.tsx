@@ -8,6 +8,7 @@ import {
   ClipboardList,
   FileText,
   Flame,
+  Grid2X2,
   LayoutGrid,
   QrCode,
   Repeat2,
@@ -218,6 +219,7 @@ function ServiceBoard({
   const [stale, setStale] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const shared = menu.fryer === "shared";
+  const grillShared = menu.grill === "shared";
   const replacement = Boolean(menu.dishes[0]?.replacement);
   const batch = batches[replacement ? "chicken-b" : "chicken-a"];
   const controls: {
@@ -237,14 +239,34 @@ function ServiceBoard({
             button: "Restore dedicated fryer",
             title: "Restore dedicated fryer?",
             description:
-              "Confirm the dedicated fryer is ready for service. The shared fryer warning will clear for the chicken and cauliflower.",
+              "The chicken’s shared-fryer warning will clear from the guest menu.",
             change: { kind: "fryer", fryer: "dedicated" },
           }
         : {
             button: "Use standby fryer",
             title: "Use the standby fryer?",
-            description: `It also cooks ${menu.standbyFryer.foods}. The guest menu will show a cross-contact warning for the chicken and cauliflower.`,
+            description: `The fryer also cooks ${menu.standbyFryer.foods}. Guests will see this on the chicken dish.`,
             change: { kind: "fryer", fryer: "shared" },
+          },
+    },
+    {
+      name: "Grill in use",
+      value: grillShared ? "Shared grill" : "Dedicated grill",
+      Icon: Grid2X2,
+      warning: grillShared,
+      action: grillShared
+        ? {
+            button: "Restore dedicated grill",
+            title: "Restore dedicated grill?",
+            description:
+              "The beef burger’s shared-grill warning will clear from the guest menu.",
+            change: { kind: "grill", grill: "dedicated" },
+          }
+        : {
+            button: "Use shared grill",
+            title: "Use the shared grill?",
+            description: `The grill also cooks ${menu.sharedGrill?.foods ?? "pork"}. Guests will see this on the beef burger.`,
+            change: { kind: "grill", grill: "shared" },
           },
     },
     {
@@ -343,16 +365,19 @@ function ServiceBoard({
           <ul className="menu-list">
             {menu.dishes.map((dish) => {
               const batchStatus = dish.replacement ? "Batch changed" : null;
-              const status = dish.sharedOil ? "Shared oil" : batchStatus;
+              const status = dish.sharedEquipment
+                ? `Shared ${dish.sharedEquipment}`
+                : batchStatus;
               return (
                 <li key={dish.id}>
                   <div>
                     <h3>{dish.name}</h3>
                     <p>
                       {dish.ingredientReview
-                        ? `Contains: ${dish.contains.join(", ") || "none declared"}`
+                        ? dish.contains.join(", ") || "No allergens declared"
                         : "Supplier review pending"}
                     </p>
+                    {dish.halalNote && <p>{dish.halalNote}</p>}
                     {dish.replacement && !dish.ingredientReview && (
                       <Link className="review-link" href="/?view=evidence">
                         Review the replacement spec
@@ -383,7 +408,14 @@ function ServiceBoard({
             </Link>{" "}
             on another screen.
           </li>
-          <li>Use the standby fryer. See which dishes get a warning.</li>
+          <li>
+            Use the standby fryer and the shared grill. Check the chicken and
+            beef burger for pork cross-contact.
+          </li>
+          <li>
+            Find the pork gelatine in the Camembert glaze and the dark rum in
+            the tiramisu.
+          </li>
           <li>
             Switch the chicken batch and{" "}
             <Link href="/?view=evidence">scan the sample spec</Link>. Check how
@@ -439,6 +471,7 @@ const eventIcons = {
   setup: ClipboardList,
   certificate: ShieldCheck,
   fryer: Flame,
+  grill: Grid2X2,
   batch: Repeat2,
   ingredient: BookOpen,
 };
@@ -509,6 +542,8 @@ function AuditPanel({ data }: { data: StaffWorkspace }) {
                       <p>
                         {payload.location} · Standby fryer also cooks{" "}
                         {payload.standbyFryer.foods}.
+                        {payload.sharedGrill &&
+                          ` Shared grill also cooks ${payload.sharedGrill.foods}.`}
                       </p>
                     )}
                     {"source" in payload && (

@@ -2,16 +2,17 @@
 
 Sumuti shows how a kitchen can keep allergen and halal information current during service. The demo follows a shift at Riverside Kitchen, a fictional restaurant in Digbeth, Birmingham.
 
-[Open the live demo](https://sumuti.netlify.app) · [Watch the 59-second walkthrough](https://sumuti.netlify.app/sumuti-demo.mp4)
+[Open the live demo](https://sumuti.netlify.app) · [Watch the walkthrough](https://sumuti.netlify.app/sumuti-demo.mp4)
 
 The walkthrough includes English captions and narration by [ElevenLabs](https://elevenlabs.io).
 
 ## Try a shift
 
 1. Open the **Guest menu** on a second screen or scan the QR for Table 4.
-2. In **Service**, select **Use standby fryer**. The guest menu warns about shared oil on the chicken and cauliflower.
-3. Switch the chicken batch and scan the sample supplier specification in **Evidence**. Review and publish it to see soya under **Contains** and sesame under the supplier’s **May contain** warning.
-4. Review the sample halal certificate, then open **Audit trail** to see who changed what and when.
+2. In **Service**, select **Use standby fryer**. The chicken keeps its supplier certificate and gains a warning about oil also used for pork schnitzel.
+3. Select **Use shared grill**. The beef burger now shows that its grill is also used for pork and mustard sausages.
+4. On the guest menu, find the pork gelatine in the Camembert glaze and the dark rum in the tiramisu.
+5. Switch the chicken batch and scan the sample spec in **Evidence**. Publish the review to see soya under **Contains** and sesame under **May contain**. Open **Audit trail** to see the changes.
 
 Supplier paperwork and staff identities are fictional. Each browser starts with its own demo workspace. The guest link opens a read-only view of that workspace.
 

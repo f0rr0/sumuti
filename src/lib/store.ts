@@ -8,7 +8,7 @@ import postgres from "postgres";
 import { getEnv } from "@/env";
 import { suggestAllergens, halalFlags } from "@/lib/evidence";
 import { batches, demoSetup, publicMenu, ukDate } from "@/lib/menu";
-import type { AuditEvent, StaffWorkspace } from "@/lib/menu";
+import type { AuditEvent, BatchId, StaffWorkspace } from "@/lib/menu";
 import { auditEvents, workspaces } from "@/lib/schema";
 
 type Database = ReturnType<typeof makeDatabase>;
@@ -114,62 +114,82 @@ function sampleSource(name: string, text: string) {
   return { name, text, sha256: sha256(text), file: false };
 }
 
-function sampleEvents(now: Date): Payload[] {
-  const samples = [
-    {
-      batch: "chicken-a",
-      ingredients:
-        "Chicken breast (66%), WHEAT flour, water, buttermilk (MILK), rapeseed oil, sea salt, black pepper.",
-      precaution: "",
+function sampleIngredients(
+  batch: BatchId,
+  ingredients: string,
+  halalNote?: string
+): Payload {
+  return {
+    kind: "ingredient",
+    batch,
+    check: {
+      ingredients,
+      contains: suggestAllergens(ingredients),
+      mayContain: [],
+      flags: halalFlags(ingredients),
+      halalNote,
     },
-    {
-      batch: "halloumi-a",
-      ingredients:
-        "Sheep’s MILK, goat’s MILK, cow’s MILK, salt, dried mint, microbial coagulant.",
-      precaution: "",
-    },
-    {
-      batch: "cauliflower-a",
-      ingredients:
-        "Cauliflower, chickpea flour, rice flour, rapeseed oil, red pepper, cumin, coriander, salt.",
-      precaution: "",
-    },
-  ] as const;
+    source: sampleSource(
+      `${batches[batch].supplier} · ${batches[batch].lot} product specification`,
+      `Ingredients: ${ingredients}\nMay contain: None declared`
+    ),
+  };
+}
+
+function sampleCertificate(
+  now: Date,
+  batch: "chicken-a" | "beef-a",
+  reference: string,
+  scope: string
+): Payload {
   const start = new Date(now.getTime() - 62 * 86_400_000);
   const end = new Date(start.getTime() + 364 * 86_400_000);
   const certificate = {
     issuer: "HMC" as const,
-    reference: "DEMO-HMC-401",
+    reference,
     validFrom: ukDate(start),
     expires: ukDate(end),
-    scope:
-      "Northfield Foods, Coventry · frozen buttermilk chicken breast strips, product NF-BC10 (batch RC-401)",
+    scope,
     issuerChecked: true,
   };
+  return {
+    kind: "certificate",
+    batch,
+    check: certificate,
+    source: sampleSource(
+      "Northfield · sample certificate",
+      `HMC demo certificate\nCertificate no: ${reference}\nValid from: ${certificate.validFrom}\nExpires: ${certificate.expires}\nScope: ${scope}`
+    ),
+  };
+}
+
+function newMenuEvents(now: Date): Payload[] {
   return [
-    ...samples.map(({ batch, ingredients, precaution }) => ({
-      kind: "ingredient" as const,
-      batch,
-      check: {
-        ingredients,
-        contains: suggestAllergens(ingredients),
-        mayContain: suggestAllergens(precaution),
-        flags: halalFlags(ingredients),
-      },
-      source: sampleSource(
-        `${batches[batch].supplier} · ${batches[batch].lot} product specification`,
-        `Ingredients: ${ingredients}\nMay contain: ${precaution || "None declared"}`
-      ),
-    })),
-    {
-      kind: "certificate",
-      batch: "chicken-a",
-      check: certificate,
-      source: sampleSource(
-        "Northfield · sample certificate",
-        `HMC demo certificate\nCertificate no: ${certificate.reference}\nValid from: ${certificate.validFrom}\nExpires: ${certificate.expires}\nScope: ${certificate.scope}`
-      ),
-    },
+    sampleIngredients(
+      "beef-a",
+      "British beef (98%), sea salt, cracked black pepper."
+    ),
+    sampleCertificate(
+      now,
+      "beef-a",
+      "DEMO-HMC-218",
+      "Northfield Foods, Coventry · British beef patties (batch BP-218)"
+    ),
+    sampleIngredients(
+      "pork-a",
+      "Pork loin, WHEAT breadcrumbs, EGG, MILK, sunflower oil, parsley, salt.",
+      "Contains pork."
+    ),
+    sampleIngredients(
+      "camembert-a",
+      "French Camembert (cow’s MILK, salt, cultures, microbial rennet), red onion, cider vinegar, sugar, pork gelatine.",
+      "Contains pork gelatine in the onion glaze."
+    ),
+    sampleIngredients(
+      "tiramisu-a",
+      "Mascarpone (MILK), EGG, sugar, WHEAT sponge, espresso, dark rum, cocoa.",
+      "Contains alcohol (dark rum)."
+    ),
     demoSetup,
   ];
 }
@@ -184,10 +204,22 @@ export async function createWorkspace() {
   return await database().transaction(async (tx) => {
     await tx.insert(workspaces).values(workspace);
     const rows: EventRow[] = [];
-    for (const [index, event] of sampleEvents(now).entries()) {
-      const at = new Date(
-        now.getTime() - (4 - index) * 86_400_000
-      ).toISOString();
+    const samples = [
+      sampleIngredients(
+        "chicken-a",
+        "Chicken breast (66%), WHEAT flour, water, buttermilk (MILK), rapeseed oil, sea salt, black pepper."
+      ),
+      sampleCertificate(
+        now,
+        "chicken-a",
+        "DEMO-HMC-401",
+        "Northfield Foods, Coventry · frozen buttermilk chicken breast strips, product NF-BC10 (batch RC-401)"
+      ),
+      ...newMenuEvents(now),
+    ];
+    for (const [index, event] of samples.entries()) {
+      const daysAgo = samples.length - 1 - index;
+      const at = new Date(now.getTime() - daysAgo * 86_400_000).toISOString();
       const who =
         event.kind === "setup" ? actor : "Ellis Morgan · Kitchen manager";
       rows.push(buildEvent(workspace.id, rows.at(-1), event, who, at));
@@ -208,9 +240,36 @@ export async function getStaff(staffKey: string) {
     .select()
     .from(workspaces)
     .where(eq(workspaces.staffKey, staffKey));
-  return workspace
-    ? projectStaff(workspace, await eventsFor(db, workspace.id))
-    : null;
+  if (!workspace) {
+    return null;
+  }
+  const current = projectStaff(workspace, await eventsFor(db, workspace.id));
+  if (current.menu.sharedGrill) {
+    return current;
+  }
+  // Keep the same guest link and preserve the original audit entries.
+  return db.transaction(async (tx) => {
+    await tx
+      .select({ id: workspaces.id })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspace.id))
+      .for("update");
+    const rows = await eventsFor(tx, workspace.id);
+    const locked = projectStaff(workspace, rows);
+    if (locked.menu.sharedGrill) {
+      return locked;
+    }
+    const additions: EventRow[] = [];
+    const now = new Date();
+    for (const payload of newMenuEvents(now)) {
+      const tail = additions.at(-1) ?? rows.at(-1);
+      additions.push(buildEvent(workspace.id, tail, payload));
+    }
+    await tx
+      .insert(auditEvents)
+      .values(additions.map((row) => ({ ...row, workspaceId: workspace.id })));
+    return projectStaff(workspace, [...rows, ...additions]);
+  });
 }
 
 export async function getGuest(token: string) {

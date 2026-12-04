@@ -29,6 +29,10 @@ const changes = z.discriminatedUnion("kind", [
     fryer: z.enum(["dedicated", "shared"]),
   }),
   z.object({
+    kind: z.literal("grill"),
+    grill: z.enum(["dedicated", "shared"]),
+  }),
+  z.object({
     kind: z.literal("batch"),
     batch: z.enum(["chicken-a", "chicken-b"]),
   }),

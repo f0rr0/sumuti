@@ -61,7 +61,10 @@ test("refreshes an open guest menu and clears stale content when disconnected", 
       guest.getByRole("heading", { name: "Buttermilk chicken" })
     ).toHaveCount(0);
     const reply = await page.request.post("/api/workspace", {
-      data: { expected: 5, change: { kind: "fryer", fryer: "shared" } },
+      data: {
+        expected: staff.events.at(-1)?.id,
+        change: { kind: "fryer", fryer: "shared" },
+      },
     });
     expect(reply.status()).toBe(200);
     await context.setOffline(false);
@@ -80,8 +83,10 @@ test("pins confirmation to its original revision and accepts an exact retry once
   await page.getByRole("button", { name: "Use standby fryer" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
+  const workspaceResponse = await page.request.get("/api/workspace");
+  const current = (await workspaceResponse.json()) as StaffWorkspace;
   const payload = {
-    expected: 5,
+    expected: current.events.at(-1)?.id,
     change: { kind: "batch", batch: "chicken-b" },
   };
   const [first, retry] = await Promise.all([
@@ -99,7 +104,7 @@ test("pins confirmation to its original revision and accepts an exact retry once
   await dialog.getByRole("button", { name: "Close" }).click();
   const reply = await page.request.get("/api/workspace");
   const staff = (await reply.json()) as StaffWorkspace;
-  expect(staff.events).toHaveLength(6);
+  expect(staff.events).toHaveLength(current.events.length + 1);
   expect(staff.menu.fryer).toBe("dedicated");
   expect(staff.menu.dishes[0]?.replacement).toBe(true);
   expect(staff.chainValid).toBe(true);
@@ -111,7 +116,7 @@ test("rejects unreviewed uploads and returns expired certificates honestly", asy
   const reply = await request.get("/api/workspace");
   const staff = (await reply.json()) as StaffWorkspace;
   const upload = {
-    expected: 5,
+    expected: staff.events.at(-1)?.id,
     change: {
       kind: "certificate",
       batch: "chicken-a",
@@ -143,6 +148,11 @@ test("rejects unreviewed uploads and returns expired certificates honestly", asy
   expect(saved.status()).toBe(200);
   const guest = await request.get(`/api/guest/${staff.guestToken}`);
   expect(await guest.json()).toMatchObject({
-    dishes: [{ certificate: { status: "Expired" } }, {}, {}],
+    dishes: expect.arrayContaining([
+      expect.objectContaining({
+        id: "chicken",
+        certificate: expect.objectContaining({ status: "Expired" }),
+      }),
+    ]),
   });
 });

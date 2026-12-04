@@ -7,7 +7,7 @@ import useSWR from "swr";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { dateLabel, table, timeLabel, venue } from "@/lib/menu";
-import type { GuestMenu as GuestSnapshot } from "@/lib/menu";
+import type { GuestDish, GuestMenu as GuestSnapshot } from "@/lib/menu";
 
 import { Disclosure, getJson, RequestError, Status, Wordmark } from "./shared";
 
@@ -41,6 +41,7 @@ export default function GuestMenu({ token }: { token: string }) {
   const connectionError = Boolean(error) || !online;
   const invalid = error instanceof RequestError && error.status === 404;
   const sharedOil = data?.fryer === "shared";
+  const sharedGrill = data?.grill === "shared";
 
   return (
     <div className="guest-shell">
@@ -97,20 +98,30 @@ export default function GuestMenu({ token }: { token: string }) {
             </div>
             <output className="sr-only">
               {sharedOil
-                ? "The shared fryer is in use. Check the affected dishes."
+                ? "The shared fryer is in use."
                 : "Dedicated fryer is in use."}{" "}
+              {sharedGrill ? "The shared grill is in use." : ""}{" "}
               {data.dishes[0]?.replacement
                 ? "Replacement chicken batch in use."
                 : ""}
             </output>
-            {sharedOil && (
-              <div className="warning-strip">
-                <CircleAlert aria-hidden="true" size={22} />
-                <div>
-                  <h2>Shared fryer in use</h2>
-                  <p>The fryer also cooks {data.standbyFryer.foods}.</p>
-                </div>
-              </div>
+            {(
+              [
+                ["fryer", sharedOil],
+                ["grill", sharedGrill],
+              ] as const
+            ).map(
+              ([equipment, shared]) =>
+                shared && (
+                  <div className="warning-strip" key={equipment}>
+                    <Alert role="note">
+                      <CircleAlert aria-hidden="true" />
+                      <AlertTitle>
+                        <h2>Shared {equipment} in use</h2>
+                      </AlertTitle>
+                    </Alert>
+                  </div>
+                )
             )}
             <section className="guest-dishes" aria-label="Menu dishes">
               {data.dishes.map((dish) => (
@@ -142,20 +153,19 @@ export default function GuestMenu({ token }: { token: string }) {
                         <dd>{dish.mayContain.join(", ")}</dd>
                       </div>
                     )}
-                    <div>
-                      <dt>Supplier halal certificate</dt>
-                      <dd>
-                        {dish.certificate
-                          ? `${dish.certificate.issuer} · ${dish.certificate.status}`
-                          : "None on file"}
-                      </dd>
-                    </div>
-                    {dish.sharedOil && (
-                      <div className="dish-warning">
-                        <dt>Kitchen cross-contact</dt>
-                        <dd>{data.standbyFryer.allergens.join(", ")}</dd>
+                    {(dish.certificate ||
+                      dish.id === "chicken" ||
+                      dish.id === "beef") && (
+                      <div>
+                        <dt>Supplier halal certificate</dt>
+                        <dd>
+                          {dish.certificate
+                            ? `${dish.certificate.issuer} · ${dish.certificate.status}`
+                            : "None on file"}
+                        </dd>
                       </div>
                     )}
+                    <DishDisclosures dish={dish} menu={data} />
                   </dl>
                   {!dish.ingredientReview && (
                     <p className="dish-notice">
@@ -163,7 +173,7 @@ export default function GuestMenu({ token }: { token: string }) {
                       our team.
                     </p>
                   )}
-                  {dish.halalFlags && (
+                  {dish.halalFlags && !dish.halalNote && (
                     <p className="dish-notice">
                       An ingredient’s halal status needs confirmation from the
                       supplier.
@@ -216,5 +226,47 @@ export default function GuestMenu({ token }: { token: string }) {
         )}
       </main>
     </div>
+  );
+}
+
+function DishDisclosures({
+  dish,
+  menu,
+}: {
+  dish: GuestDish;
+  menu: GuestSnapshot;
+}) {
+  const sharedEquipment = {
+    fryer: menu.standbyFryer,
+    grill: menu.sharedGrill,
+  };
+  const shared = dish.sharedEquipment
+    ? sharedEquipment[dish.sharedEquipment]
+    : null;
+  return (
+    <>
+      {dish.halalNote && (
+        <div className="dish-warning">
+          <dt>Halal note</dt>
+          <dd>{dish.halalNote}</dd>
+        </div>
+      )}
+      {shared && (
+        <div className="dish-warning">
+          <dt>Kitchen preparation</dt>
+          <dd>
+            {dish.sharedEquipment === "fryer"
+              ? `Cooked in oil also used for ${shared.foods}.`
+              : `Cooked on the grill also used for ${shared.foods}.`}
+          </dd>
+        </div>
+      )}
+      {shared && shared.allergens.length > 0 && (
+        <div className="dish-warning">
+          <dt>Allergen cross-contact</dt>
+          <dd>{shared.allergens.join(", ")}</dd>
+        </div>
+      )}
+    </>
   );
 }

@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import type { StaffWorkspace } from "../src/lib/menu";
+
 test("copy confirmation stays in the button without moving the QR layout", async ({
   context,
   page,
@@ -72,6 +74,9 @@ test("staff changes reach a separate guest phone and remain in the audit", async
   await expect(link).toHaveValue(/\/guest\//u);
   await expect(page.getByRole("img", { name: /QR code/u })).toBeVisible();
   const guestUrl = await link.inputValue();
+  const workspaceResponse = await page.request.get("/api/workspace");
+  const workspace = (await workspaceResponse.json()) as StaffWorkspace;
+  const initialEvents = workspace.events.length;
 
   const guestContext = await browser.newContext({
     viewport: { width: 320, height: 760 },
@@ -83,6 +88,31 @@ test("staff changes reach a separate guest phone and remain in the audit", async
     await guest.goto(guestUrl);
     await expect(
       guest.getByRole("heading", { name: "Buttermilk chicken" })
+    ).toBeVisible();
+    const dish = (name: string) =>
+      guest
+        .getByRole("article")
+        .filter({ has: guest.getByRole("heading", { name, exact: true }) });
+    const chicken = dish("Buttermilk chicken");
+    const beef = dish("Beef burger");
+    const camembert = dish("Baked Camembert");
+    const tiramisu = dish("Coffee tiramisu");
+    await expect(chicken.getByText("HMC · Current")).toBeVisible();
+    await expect(beef.getByText("HMC · Current")).toBeVisible();
+    await expect(
+      dish("Pork schnitzel").getByText("Contains pork.")
+    ).toBeVisible();
+    await expect(
+      camembert.getByText("Contains pork gelatine in the onion glaze.")
+    ).toBeVisible();
+    await expect(camembert.getByText("Milk", { exact: true })).toBeVisible();
+    await expect(
+      tiramisu.getByText("Contains alcohol (dark rum).")
+    ).toBeVisible();
+    await expect(
+      tiramisu.getByText("Cereals containing gluten, Eggs, Milk", {
+        exact: true,
+      })
     ).toBeVisible();
 
     await page.getByRole("link", { name: "Service", exact: true }).click();
@@ -107,6 +137,30 @@ test("staff changes reach a separate guest phone and remain in the audit", async
     await expect(
       guest.getByRole("heading", { name: "Shared fryer in use" })
     ).toBeVisible();
+    await expect(
+      chicken.getByText("Cooked in oil also used for pork schnitzel.")
+    ).toBeVisible();
+    await expect(chicken.getByText("HMC · Current")).toBeVisible();
+    await expect(beef.getByText("Kitchen preparation")).toHaveCount(0);
+
+    await page
+      .getByRole("button", { name: "Use shared grill", exact: true })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Use shared grill", exact: true })
+      .click();
+    await expect(
+      guest.getByRole("heading", { name: "Shared grill in use" })
+    ).toBeVisible();
+    await expect(
+      beef.getByText(
+        "Cooked on the grill also used for pork and mustard sausages."
+      )
+    ).toBeVisible();
+    await expect(beef.getByText("Mustard", { exact: true })).toBeVisible();
+    await expect(beef.getByText("HMC · Current")).toBeVisible();
+    await expect(camembert.getByText("Kitchen preparation")).toHaveCount(0);
 
     await page
       .getByRole("button", { name: "Use replacement batch", exact: true })
@@ -115,19 +169,13 @@ test("staff changes reach a separate guest phone and remain in the audit", async
       .getByRole("dialog")
       .getByRole("button", { name: "Use replacement batch" })
       .click();
-    const chicken = guest
-      .getByRole("article")
-      .filter({ hasText: "Buttermilk chicken" });
     await expect(
       chicken.getByText(/replacement batch is still being checked/iu)
     ).toBeVisible();
-    await expect(chicken.getByText(/crustaceans/iu)).toBeVisible();
     await expect(
-      guest
-        .getByRole("article")
-        .filter({ hasText: "Grilled halloumi" })
-        .getByText("Kitchen cross-contact")
-    ).toHaveCount(0);
+      chicken.getByText("Cooked in oil also used for pork schnitzel.")
+    ).toBeVisible();
+    await expect(chicken.getByText("Allergen cross-contact")).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Review the replacement spec" })
     ).toBeVisible();
@@ -253,7 +301,11 @@ test("staff changes reach a separate guest phone and remain in the audit", async
       }[];
     };
     expect(audit.chainValid).toBe(true);
-    expect(audit.events).toHaveLength(9);
+    expect(audit.events).toHaveLength(initialEvents + 5);
+    expect(audit.events.map(({ payload }) => payload)).toContainEqual({
+      kind: "grill",
+      grill: "shared",
+    });
     const last = audit.events.at(-1);
     expect(last).toBeDefined();
     if (!last) {
@@ -300,6 +352,15 @@ test("staff changes reach a separate guest phone and remain in the audit", async
     await expect(
       guest.getByRole("heading", { name: "Shared fryer in use" })
     ).toBeHidden();
+    await expect(
+      guest.getByRole("heading", { name: "Shared grill in use" })
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Restore dedicated grill" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Restore dedicated grill" })
+      .click();
+    await expect(beef.getByText("Kitchen preparation")).toBeHidden();
     await page.getByRole("button", { name: "Restore original batch" }).click();
     await page
       .getByRole("dialog")
@@ -400,8 +461,13 @@ test("the rear-camera input accepts a substitute photo and exposes its source be
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBe(320);
 
+  const workspaceResponse = await page.request.get("/api/workspace");
+  const current = (await workspaceResponse.json()) as StaffWorkspace;
   const change = await page.request.post("/api/workspace", {
-    data: { expected: 5, change: { kind: "fryer", fryer: "shared" } },
+    data: {
+      expected: current.events.at(-1)?.id,
+      change: { kind: "fryer", fryer: "shared" },
+    },
   });
   expect(change.status()).toBe(200);
   const confirmReview = page.getByRole("checkbox", {

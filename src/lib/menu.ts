@@ -4,29 +4,62 @@ import type { Allergen } from "@/lib/evidence";
 export const venue = "Riverside Kitchen";
 export const table = "Table 4";
 
-export const dishes = [
-  {
-    id: "chicken",
-    name: "Buttermilk chicken",
-    description:
-      "Crispy buttermilk chicken strips, house slaw and pickled cucumber",
-    batch: "chicken-a",
-    alternative: "chicken-b",
-    fryer: true,
-  },
+const chickenDish = {
+  id: "chicken",
+  name: "Buttermilk chicken",
+  description:
+    "Crispy buttermilk chicken strips, house slaw and pickled cucumber",
+  batch: "chicken-a",
+  equipment: "fryer",
+} as const;
+
+const legacyDishes = [
+  chickenDish,
   {
     id: "halloumi",
     name: "Grilled halloumi",
     description: "Grilled Cypriot halloumi, lemon and tahini dressing",
     batch: "halloumi-a",
-    fryer: false,
+    equipment: null,
   },
   {
     id: "cauliflower",
     name: "Harissa cauliflower",
     description: "Crispy cauliflower bites with a harissa glaze",
     batch: "cauliflower-a",
-    fryer: true,
+    equipment: "fryer",
+  },
+] as const;
+
+export const dishes = [
+  chickenDish,
+  {
+    id: "beef",
+    name: "Beef burger",
+    description: "Griddled beef patty, pickles and a sesame bun",
+    batch: "beef-a",
+    equipment: "grill",
+  },
+  {
+    id: "pork",
+    name: "Pork schnitzel",
+    description: "Crisp breaded pork with lemon and parsley",
+    batch: "pork-a",
+    equipment: null,
+  },
+  {
+    id: "camembert",
+    name: "Baked Camembert",
+    description: "French Camembert with a red onion glaze",
+    batch: "camembert-a",
+    equipment: null,
+  },
+  {
+    id: "tiramisu",
+    name: "Coffee tiramisu",
+    description: "Espresso-soaked sponge, mascarpone and cocoa",
+    batch: "tiramisu-a",
+    equipment: null,
   },
 ] as const;
 
@@ -53,16 +86,37 @@ export const batches = {
     supplier: "Riverside Prep",
     lot: "HC-107",
   },
+  "beef-a": {
+    name: "Beef patties",
+    supplier: "Northfield Foods",
+    lot: "BP-218",
+  },
+  "pork-a": {
+    name: "Pork schnitzel",
+    supplier: "Cedar Vale Foods",
+    lot: "PS-115",
+  },
+  "camembert-a": {
+    name: "Glazed Camembert",
+    supplier: "Meadow Dairy",
+    lot: "CM-304",
+  },
+  "tiramisu-a": {
+    name: "Coffee tiramisu",
+    supplier: "Westbrook Desserts",
+    lot: "CT-227",
+  },
 };
 
 export type BatchId = keyof typeof batches;
-export type Fryer = "dedicated" | "shared";
+type EquipmentMode = "dedicated" | "shared";
 
 export type IngredientCheck = {
   ingredients: string;
   contains: Allergen[];
   mayContain: Allergen[];
   flags: string[];
+  halalNote?: string;
 };
 
 export type CertificateCheck = {
@@ -79,22 +133,28 @@ export type Evidence =
   | { kind: "certificate"; batch: BatchId; check: CertificateCheck };
 
 export type Change =
-  | { kind: "fryer"; fryer: Fryer }
+  | { kind: "fryer"; fryer: EquipmentMode }
+  | { kind: "grill"; grill: EquipmentMode }
   | { kind: "batch"; batch: "chicken-a" | "chicken-b" };
 
-type StandbyFryer = { foods: string; allergens: Allergen[] };
+type SharedEquipment = { foods: string; allergens: Allergen[] };
 type DemoSetup = {
   kind: "setup";
   location: string;
-  standbyFryer: StandbyFryer;
+  standbyFryer: SharedEquipment;
+  sharedGrill?: SharedEquipment;
 };
 
 export const demoSetup: DemoSetup = {
   kind: "setup",
   location: "Digbeth, Birmingham",
   standbyFryer: {
-    foods: "breaded scampi and non-halal chicken",
-    allergens: ["Cereals containing gluten", "Crustaceans", "Eggs", "Milk"],
+    foods: "pork schnitzel",
+    allergens: ["Cereals containing gluten", "Eggs", "Milk"],
+  },
+  sharedGrill: {
+    foods: "pork and mustard sausages",
+    allergens: ["Mustard"],
   },
 };
 
@@ -158,7 +218,7 @@ export function orderAllergens(items: Iterable<Allergen>) {
   return allergenNames.filter((name) => names.has(name));
 }
 
-const legacyStandbyFryer: StandbyFryer = {
+const legacyStandbyFryer: SharedEquipment = {
   foods: "non-halal food",
   allergens: ["Cereals containing gluten", "Eggs", "Milk"],
 };
@@ -168,6 +228,7 @@ const offerIngredients: Record<
   Pick<IngredientCheck, "contains" | "mayContain">
 > = {
   chicken: { contains: ["Eggs", "Mustard"], mayContain: [] },
+  beef: { contains: ["Cereals containing gluten", "Sesame"], mayContain: [] },
   halloumi: { contains: ["Sesame"], mayContain: [] },
   cauliflower: { contains: [], mayContain: [] },
 };
@@ -179,9 +240,10 @@ export type GuestDish = {
   ingredientReview: boolean;
   contains: Allergen[];
   mayContain: Allergen[];
-  sharedOil: boolean;
+  sharedEquipment: "fryer" | "grill" | null;
   replacement: boolean;
   halalFlags: boolean;
+  halalNote: string | null;
   certificate:
     | (Omit<CertificateCheck, "issuerChecked"> & {
         status: CertificateStatus;
@@ -194,9 +256,11 @@ export type GuestDish = {
 
 export type GuestMenu = {
   updatedAt: string;
-  fryer: Fryer;
+  fryer: EquipmentMode;
+  grill: EquipmentMode;
   location: string;
-  standbyFryer: StandbyFryer;
+  standbyFryer: SharedEquipment;
+  sharedGrill: SharedEquipment | null;
   dishes: GuestDish[];
 };
 
@@ -212,10 +276,12 @@ export function publicMenu(
   events: Pick<AuditEvent, "id" | "at" | "payload">[],
   today = ukDate()
 ): GuestMenu {
-  let fryer: Fryer = "dedicated";
+  let fryer: EquipmentMode = "dedicated";
+  let grill: EquipmentMode = "dedicated";
   let chicken: BatchId = "chicken-a";
   let location = "";
   let standbyFryer = legacyStandbyFryer;
+  let sharedGrill: SharedEquipment | null = null;
   const ingredients = new Map<
     BatchId,
     { check: IngredientCheck; at: string; eventId: number }
@@ -231,10 +297,15 @@ export function publicMenu(
       case "setup": {
         location = payload.location;
         standbyFryer = payload.standbyFryer;
+        sharedGrill = payload.sharedGrill ?? null;
         break;
       }
       case "fryer": {
         fryer = payload.fryer;
+        break;
+      }
+      case "grill": {
+        grill = payload.grill;
         break;
       }
       case "batch": {
@@ -265,12 +336,15 @@ export function publicMenu(
     }
   }
 
+  const modes = { fryer, grill };
   return {
     fryer,
+    grill,
     location,
     standbyFryer,
+    sharedGrill,
     updatedAt: events.at(-1)?.at ?? "",
-    dishes: dishes.map((dish) => {
+    dishes: (sharedGrill ? dishes : legacyDishes).map((dish) => {
       const batch = dish.id === "chicken" ? chicken : dish.batch;
       const evidence = ingredients.get(batch);
       const kitchen = offerIngredients[dish.id];
@@ -288,7 +362,11 @@ export function publicMenu(
           ...(kitchen?.mayContain ?? []),
         ]),
         halalFlags: Boolean(evidence?.check.flags.length),
-        sharedOil: dish.fryer && fryer === "shared",
+        halalNote: evidence?.check.halalNote ?? null,
+        sharedEquipment:
+          dish.equipment && modes[dish.equipment] === "shared"
+            ? dish.equipment
+            : null,
         replacement: batch !== dish.batch,
         certificate: certificates.get(batch) ?? null,
         evidence: evidence
@@ -307,12 +385,19 @@ export function eventTitle(event: AuditEvent, events: AuditEvent[]) {
   const { payload } = event;
   switch (payload.kind) {
     case "setup": {
-      return "Service opened · dedicated fryer ready";
+      return payload.sharedGrill
+        ? "Demo menu set up"
+        : "Service opened · dedicated fryer ready";
     }
     case "fryer": {
       return payload.fryer === "shared"
         ? "Shared fryer oil put into use"
         : "Dedicated fryer restored";
+    }
+    case "grill": {
+      return payload.grill === "shared"
+        ? "Shared grill put into use"
+        : "Dedicated grill restored";
     }
     case "batch": {
       return payload.batch === "chicken-b"
