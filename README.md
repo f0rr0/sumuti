@@ -2,7 +2,7 @@
 
 Sumuti shows how a kitchen can keep allergen and halal information current during service. The demo follows a shift at Riverside Kitchen, a fictional restaurant in Digbeth, Birmingham.
 
-[Open the live demo](https://sumuti.netlify.app) · [Watch the walkthrough](https://sumuti.netlify.app/sumuti-demo.mp4)
+[Open the live demo](https://sumuti.netlify.app) · [Watch the 47-second walkthrough](https://sumuti.netlify.app/sumuti-demo.mp4)
 
 The walkthrough includes English captions and narration by [ElevenLabs](https://elevenlabs.io).
 
